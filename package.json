@@ -33,7 +33,7 @@
     "lint": "eslint --fix --ext .js,.jsx,.ts,.tsx ./packages",
     "release:preflight": "node scripts/release-preflight.mjs",
     "generate:address-formats": "node scripts/address-formats/generate.mjs",
-    "prepare": "husky install"
+    "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "author": "The Nguyen (https://evershop.io)",
   "license": "GNU GENERAL PUBLIC LICENSE 3.0",
