@@ -34,7 +34,8 @@ playwright/.cache
 .prettierignore
 .prettierrc
 mysqlToPostgres.js
-/docs
+/docs/*
+!/docs/planning/
 extensions
 /specifications
 /wiki
@@ -52,3 +53,10 @@ jmeter.log
 stress_test.py
 theme-lab
 asset-library
+
+# Klydo Pilot & local assets
+.ai-memory/
+.agents/plugins/facade/
+.agents/skills/facade/
+/catalog-images/
+/brand/
