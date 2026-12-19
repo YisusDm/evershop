@@ -1,0 +1,48 @@
+#!/bin/sh
+# Hook pre-push estándar de Klydo Pilot (Regla 05 — GitFlow y Protección de Ramas).
+# Protege 'main' y 'develop' en local (esencial en repositorios privados con plan
+# gratuito de GitHub sin Branch Protection nativo, y como doble barrera en todos los repos).
+#
+# Activación en el proyecto:
+#   git config core.hooksPath .githooks
+#
+# Reglas:
+#   - main: NUNCA se hace push ni borrado directo. Solo recibe PR desde release/vX.Y.Z o hotfix/vX.Y.Z-*.
+#   - develop: NUNCA se hace push ni borrado directo. Solo recibe PR desde ramas auxiliares o back-merge PR.
+#   - feature/*, bugfix/*, docs/*, chore/*, release/*, hotfix/*: permitido.
+#
+# Saltarse este hook con --no-verify está estrictamente prohibido por la Regla 05.
+
+block() {
+    echo "" >&2
+    echo "[Klydo Pilot] Push bloqueado: $1" >&2
+    echo "Flujo obligatorio: rama auxiliar -> PR a develop -> release/vX.Y.Z -> PR a main." >&2
+    echo "" >&2
+    exit 1
+}
+
+is_zero() {
+    case "$1" in
+        *[!0]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in
+        refs/heads/main)
+            if is_zero "$local_sha"; then
+                block "la rama protegida 'main' no se puede borrar."
+            fi
+            block "a 'main' no se hace push directo; abre un PR desde 'release/vX.Y.Z' o 'hotfix/vX.Y.Z-*'."
+            ;;
+        refs/heads/develop)
+            if is_zero "$local_sha"; then
+                block "la rama protegida 'develop' no se puede borrar."
+            fi
+            block "a 'develop' no se hace push directo; trabaja en una rama auxiliar (feature/*, bugfix/*, docs/* o chore/*) y abre un PR."
+            ;;
+    esac
+done
+
+exit 0

@@ -1,0 +1,57 @@
+#!/bin/sh
+# Hook pre-commit estándar de Klydo Pilot (Regla 05 — GitFlow y Protección de Ramas).
+#
+# Reglas:
+#   - main: NUNCA se commitea directo (solo recibe PR desde release/vX.Y.Z o hotfix/vX.Y.Z-*).
+#   - develop: NUNCA se commitea directo (solo recibe PR desde feature/*, bugfix/*, docs/* o chore/*).
+#   - Toda rama de trabajo debe cumplir la convención GitFlow (HEAD detached permitido para rebase).
+#   - Memoria local (.ai-memory/) y archivos locales de Facade Code NUNCA pueden entrar a un commit.
+#
+# Saltarse este hook con --no-verify está estrictamente prohibido por la Regla 05.
+
+block() {
+    echo "" >&2
+    echo "[Klydo Pilot] Commit bloqueado: $1" >&2
+    echo "Flujo obligatorio: rama auxiliar (feature/*, bugfix/*, docs/*, chore/*) -> PR a develop -> release/vX.Y.Z -> PR a main." >&2
+    echo "" >&2
+    exit 1
+}
+
+branch=$(git symbolic-ref --short -q HEAD || true)
+
+case "$branch" in
+    "")
+        # HEAD detached (p. ej. durante un rebase): permitido
+        ;;
+    main)
+        block "en 'main' no se commitea directo; solo recibe PR desde 'release/vX.Y.Z' o 'hotfix/vX.Y.Z-*'."
+        ;;
+    develop)
+        block "en 'develop' no se commitea directo. Crea una rama auxiliar (feature/*, bugfix/*, docs/* o chore/*) y abre un PR."
+        ;;
+    *)
+        if ! printf '%s\n' "$branch" | grep -Eq '^(feature|bugfix|docs|chore)/[a-z0-9._-]+(/[a-z0-9._-]+)*$' &&
+           ! printf '%s\n' "$branch" | grep -Eq '^release/v[0-9]+\.[0-9]+\.[0-9]+$' &&
+           ! printf '%s\n' "$branch" | grep -Eq '^hotfix/v[0-9]+\.[0-9]+\.[0-9]+-[a-z0-9._-]+$'; then
+            block "nombre de rama inválido ('$branch'). Usa feature/*, bugfix/*, docs/*, chore/*, release/vX.Y.Z o hotfix/vX.Y.Z-<slug>."
+        fi
+        ;;
+esac
+
+# Proteger contra commits accidentales de memoria local o archivos de Facade Code (Reglas 01 y 05)
+forbidden=$(git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r path; do
+    case "$path" in
+        .ai-memory/*|.agents/plugins/facade/*|.agents/skills/facade/*)
+            echo "$path"
+            ;;
+    esac
+done)
+
+if [ -n "$forbidden" ]; then
+    echo "" >&2
+    echo "[Klydo Pilot] Archivos prohibidos detectados en staging:" >&2
+    printf '%s\n' "$forbidden" | sed 's/^/  - /' >&2
+    block "'.ai-memory/' y '.agents/*/facade/' deben permanecer en '.gitignore' y NUNCA subirse a GitHub."
+fi
+
+exit 0

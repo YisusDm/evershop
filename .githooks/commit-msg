@@ -1,0 +1,53 @@
+#!/bin/sh
+# Hook commit-msg estándar de Klydo Pilot (Regla 05 — Conventional Commits).
+# Valida formato Conventional Commits, longitud máxima de cabecera y prohíbe Co-authored-by.
+
+block() {
+    echo "" >&2
+    echo "[Klydo Pilot] Mensaje de commit rechazado: $1" >&2
+    echo "Tipos permitidos: feat, fix, refactor, test, docs, chore, build, ci, perf, style, revert." >&2
+    echo "" >&2
+    exit 1
+}
+
+msg_file=$1
+
+if [ -z "$msg_file" ] || [ ! -r "$msg_file" ]; then
+    block "no se encontró el archivo del mensaje de commit."
+fi
+
+# Eliminar retornos de carro, sección de diff (tijeras de git) y comentarios con '#'
+clean_msg=$(tr -d '\r' < "$msg_file" | awk '
+    /^# -+ >8 -+$/ { exit }
+    /^#/ { next }
+    { print }
+')
+
+header=$(printf '%s\n' "$clean_msg" | awk 'NF { print; exit }')
+
+if [ -z "$header" ]; then
+    block "el mensaje de commit está vacío."
+fi
+
+# Prohibir firmas de co-autoría artificiales según Regla 05
+if printf '%s\n' "$clean_msg" | grep -iqE '^[[:space:]]*co-authored-by:'; then
+    block "no se permite el trailer 'Co-authored-by:' (Regla 05)."
+fi
+
+# Permitir mensajes estándar generados por Git (merge, revert, fixup, squash)
+case "$header" in
+    "Merge "*|'Revert "'*|"fixup! "*|"squash! "*)
+        exit 0
+        ;;
+esac
+
+header_len=${#header}
+if [ "$header_len" -gt 100 ]; then
+    block "la cabecera supera los 100 caracteres ($header_len): '$header'."
+fi
+
+if ! printf '%s\n' "$header" | grep -Eq '^(feat|fix|refactor|test|docs|chore|build|ci|perf|style|revert)(\([a-z0-9._/-]+\))?!?: .+'; then
+    block "la cabecera no cumple Conventional Commits: '$header' (ejemplo: feat(core): add validation)."
+fi
+
+exit 0

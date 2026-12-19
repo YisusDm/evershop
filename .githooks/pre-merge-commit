@@ -1,0 +1,24 @@
+#!/bin/sh
+# Hook pre-merge-commit estándar de Klydo Pilot (Regla 05 — GitFlow y Protección de Ramas).
+# Bloquea merges locales directos sobre 'main' y 'develop'.
+
+block() {
+    echo "" >&2
+    echo "[Klydo Pilot] Merge bloqueado: $1" >&2
+    echo "Flujo obligatorio: abre un Pull Request hacia 'develop' o 'main' en lugar de fusionar localmente." >&2
+    echo "" >&2
+    exit 1
+}
+
+branch=$(git symbolic-ref --short -q HEAD || true)
+
+case "$branch" in
+    main)
+        block "en 'main' no se permiten merges locales; abre un PR desde 'release/vX.Y.Z' o 'hotfix/vX.Y.Z-*'."
+        ;;
+    develop)
+        block "en 'develop' no se permiten merges locales; abre un PR desde una rama auxiliar (feature/*, bugfix/*, docs/* o chore/*)."
+        ;;
+esac
+
+exit 0
